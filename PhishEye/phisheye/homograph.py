@@ -24,9 +24,13 @@ HOMOGLYPH_MAP: Dict[str, str] = {
     "\u0455": "s",  # Cyrillic small dze (s)
     "\u0443": "y",  # Cyrillic small u (y)
     "\u0445": "x",  # Cyrillic small ha (x)
+    "\u043a": "k",  # Cyrillic small ka (k)
     # Greek small letters
     "\u03b1": "a",  # Greek small alpha
+    "\u03b9": "i",  # Greek small iota
+    "\u03ba": "k",  # Greek small kappa
     "\u03bf": "o",  # Greek small omicron
+    "\u03c1": "p",  # Greek small rho
     "\u03bd": "v",  # Greek small nu
 }
 

@@ -40,6 +40,12 @@ class TestHomographDetector(unittest.TestCase):
         self.assertEqual(len(confusables), 2)
         self.assertEqual(confusables[0]["latin_equivalent"], "o")
 
+    def test_find_greek_rho_and_iota_confusables(self):
+        greek_rho = "\u03c1"
+        greek_iota = "\u03b9"
+        confusables = find_confusables(f"pay{greek_rho}al.{greek_iota}o")
+        self.assertEqual([c["latin_equivalent"] for c in confusables], ["p", "i"])
+
     def test_analyze_homograph_clean(self):
         rep = analyze_homograph("https://microsoft.com")
         self.assertFalse(rep.is_homograph)
