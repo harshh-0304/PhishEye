@@ -45,6 +45,10 @@ class TestSecurityUtilities(unittest.TestCase):
         self.assertEqual(refang_url(""), "")
         self.assertFalse(is_defanged(""))
 
+    def test_refang_bracketed_at_and_schemes(self):
+        self.assertEqual(refang_url("fxp[://]files[.]example[.]com"), "ftp://files.example.com")
+        self.assertEqual(refang_url("hxxps[://]user[@]evil[.]com"), "https://user@evil.com")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,7 +7,6 @@ risking accidental click-throughs.
 """
 
 import re
-from typing import Union
 
 
 def defang_url(url: str, bracket_dots: bool = True) -> str:
@@ -53,9 +52,10 @@ def refang_url(url: str) -> str:
     refanged = refanged.replace("[.]", ".")
     refanged = refanged.replace("(.)", ".")
 
-    # Replace bracketed colons/slashes
+    # Replace bracketed colons/slashes/at-signs
     refanged = refanged.replace("[:]", ":")
     refanged = refanged.replace("[/]", "/")
+    refanged = refanged.replace("[@]", "@")
     refanged = refanged.replace("[://]", "://")
     refanged = refanged.replace("(://)", "://")
 
