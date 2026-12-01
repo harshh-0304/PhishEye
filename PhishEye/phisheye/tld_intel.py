@@ -7,6 +7,7 @@ of link shorteners.
 """
 
 from dataclasses import dataclass
+import ipaddress
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
@@ -82,18 +83,32 @@ class TLDAnalysis:
         }
 
 
-def extract_tld(url_or_domain: str) -> str:
-    """Extract the primary Top-Level Domain extension."""
+def _extract_hostname(url_or_domain: str) -> str:
+    """Normalize a URL or bare domain and strip trailing DNS root dots."""
     cleaned = (url_or_domain or "").strip()
+    if not cleaned:
+        return ""
     if "://" not in cleaned:
         cleaned = "http://" + cleaned
     parsed = urlparse(cleaned)
-    hostname = (parsed.hostname or "").lower()
+    return (parsed.hostname or "").rstrip(".").lower()
 
-    if not hostname:
+
+def _is_ip_literal(hostname: str) -> bool:
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        return False
+
+
+def extract_tld(url_or_domain: str) -> str:
+    """Extract the primary Top-Level Domain extension, ignoring IP literals and trailing dots."""
+    hostname = _extract_hostname(url_or_domain)
+    if not hostname or _is_ip_literal(hostname):
         return ""
 
-    parts = hostname.split(".")
+    parts = [part for part in hostname.split(".") if part]
     if len(parts) >= 2:
         return parts[-1]
     return ""
@@ -103,11 +118,7 @@ def evaluate_tld_reputation(url_or_domain: str) -> TLDAnalysis:
     """
     Perform intelligence lookup on the URL's Top-Level Domain and shortener status.
     """
-    cleaned = (url_or_domain or "").strip()
-    if "://" not in cleaned:
-        cleaned = "http://" + cleaned
-    parsed = urlparse(cleaned)
-    hostname = (parsed.hostname or "").lower()
+    hostname = _extract_hostname(url_or_domain)
 
     tld = extract_tld(hostname)
     shortener_match = SHORTENERS.get(hostname)

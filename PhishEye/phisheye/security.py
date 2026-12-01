@@ -71,5 +71,5 @@ def is_defanged(url: str) -> bool:
     """Check if a URL contains common defanging markers."""
     if not url:
         return False
-    markers = ["[.]", "(.)", "hxxp", "fxp", "[://]", "[:]"]
+    markers = ["[.]", "(.)", "hxxp", "fxp", "[://]", "(://)", "[:]", "[@]"]
     return any(marker in url.lower() for marker in markers)
