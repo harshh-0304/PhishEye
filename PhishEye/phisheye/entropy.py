@@ -57,14 +57,20 @@ def calculate_shannon_entropy(text: str) -> float:
     return entropy
 
 
-def extract_core_domain(url_or_domain: str) -> str:
-    """Extract the primary domain label for entropy calculation."""
+def _extract_hostname(url_or_domain: str) -> str:
+    """Normalize a URL or bare domain and strip trailing DNS root dots."""
     cleaned = (url_or_domain or "").strip()
+    if not cleaned:
+        return ""
     if "://" not in cleaned:
         cleaned = "http://" + cleaned
     parsed = urlparse(cleaned)
-    hostname = (parsed.hostname or "").lower()
+    return (parsed.hostname or "").rstrip(".").lower()
 
+
+def extract_core_domain(url_or_domain: str) -> str:
+    """Extract the primary domain label for entropy calculation."""
+    hostname = _extract_hostname(url_or_domain)
     if not hostname:
         return ""
 
@@ -79,11 +85,7 @@ def analyze_domain_entropy(url_or_domain: str) -> EntropyReport:
     """
     Evaluate domain randomness and assess risk of DGA (Domain Generation Algorithm).
     """
-    cleaned = (url_or_domain or "").strip()
-    if "://" not in cleaned:
-        cleaned = "http://" + cleaned
-    parsed = urlparse(cleaned)
-    hostname = (parsed.hostname or "").lower()
+    hostname = _extract_hostname(url_or_domain)
 
     core_label = extract_core_domain(url_or_domain)
     target = core_label if core_label else hostname

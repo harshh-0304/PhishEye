@@ -17,6 +17,8 @@ class TestHomographDetector(unittest.TestCase):
         self.assertEqual(extract_domain("https://example.com/path?arg=1"), "example.com")
         self.assertEqual(extract_domain("google.com"), "google.com")
         self.assertEqual(extract_domain("http://sub.domain.org:8080/"), "sub.domain.org")
+        self.assertEqual(extract_domain("https://user:pass@APPLE.com.:8443/login"), "apple.com")
+        self.assertEqual(extract_domain(""), "")
 
     def test_detect_punycode(self):
         self.assertTrue(detect_punycode("xn--pple-43d.com"))

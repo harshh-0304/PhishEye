@@ -23,6 +23,8 @@ class TestEntropyAnalyzer(unittest.TestCase):
     def test_extract_core_domain(self):
         self.assertEqual(extract_core_domain("https://auth.company.com/login"), "company")
         self.assertEqual(extract_core_domain("example.com"), "example")
+        self.assertEqual(extract_core_domain("https://user:pass@sub.example.com.:8443/p"), "example")
+        self.assertEqual(extract_core_domain("   "), "")
 
     def test_legitimate_domain_entropy(self):
         rep = analyze_domain_entropy("https://google.com")

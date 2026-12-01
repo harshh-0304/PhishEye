@@ -59,13 +59,14 @@ class HomographReport:
 
 
 def extract_domain(url_or_domain: str) -> str:
-    """Extract clean domain/hostname from a full URL or domain string."""
+    """Extract normalized hostname from a URL or domain, stripping ports, credentials, and trailing dots."""
     cleaned = (url_or_domain or "").strip()
+    if not cleaned:
+        return ""
     if "://" not in cleaned:
         cleaned = "http://" + cleaned
     parsed = urlparse(cleaned)
-    host = parsed.hostname or ""
-    return host.lower()
+    return (parsed.hostname or "").rstrip(".").lower()
 
 
 def detect_punycode(domain: str) -> bool:
