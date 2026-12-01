@@ -1,43 +1,31 @@
-"""
-PhishEye IDN Homograph & Punycode Threat Detection Engine.
-
-Detects Internationalized Domain Name (IDN) homograph attacks where malicious
-actors substitute visually identical glyphs (Cyrillic, Greek, Cherokee, etc.)
-for standard ASCII Latin characters to deceive victims.
-"""
-
 from dataclasses import dataclass, field
 import unicodedata
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-# Character map of common Cyrillic / Greek glyphs used to spoof Latin characters
 HOMOGLYPH_MAP: Dict[str, str] = {
-    # Cyrillic small letters
-    "\u0430": "a",  # Cyrillic small a
-    "\u0441": "c",  # Cyrillic small es (c)
-    "\u0435": "e",  # Cyrillic small ie (e)
-    "\u0456": "i",  # Cyrillic small Byelorussian-Ukrainian i
-    "\u0458": "j",  # Cyrillic small je (j)
-    "\u043e": "o",  # Cyrillic small o
-    "\u0440": "p",  # Cyrillic small er (p)
-    "\u0455": "s",  # Cyrillic small dze (s)
-    "\u0443": "y",  # Cyrillic small u (y)
-    "\u0445": "x",  # Cyrillic small ha (x)
-    "\u043a": "k",  # Cyrillic small ka (k)
-    # Greek small letters
-    "\u03b1": "a",  # Greek small alpha
-    "\u03b9": "i",  # Greek small iota
-    "\u03ba": "k",  # Greek small kappa
-    "\u03bf": "o",  # Greek small omicron
-    "\u03c1": "p",  # Greek small rho
-    "\u03bd": "v",  # Greek small nu
+    "\u0430": "a",
+    "\u0441": "c",
+    "\u0435": "e",
+    "\u0456": "i",
+    "\u0458": "j",
+    "\u043e": "o",
+    "\u0440": "p",
+    "\u0455": "s",
+    "\u0443": "y",
+    "\u0445": "x",
+    "\u043a": "k",
+    "\u03b1": "a",
+    "\u03b9": "i",
+    "\u03ba": "k",
+    "\u03bf": "o",
+    "\u03c1": "p",
+    "\u03bd": "v",
 }
 
 
 @dataclass
 class HomographReport:
-    """Report detailing IDN homograph and punycode spoofing indicators."""
     domain: str
     is_homograph: bool
     is_punycode: bool
@@ -59,7 +47,6 @@ class HomographReport:
 
 
 def extract_domain(url_or_domain: str) -> str:
-    """Extract normalized hostname from a URL or domain, stripping ports, credentials, and trailing dots."""
     cleaned = (url_or_domain or "").strip()
     if not cleaned:
         return ""
@@ -70,12 +57,10 @@ def extract_domain(url_or_domain: str) -> str:
 
 
 def detect_punycode(domain: str) -> bool:
-    """Check if domain contains Punycode representation prefix."""
     return "xn--" in domain.lower()
 
 
 def decode_punycode(domain: str) -> Optional[str]:
-    """Safely decode punycode domain to Unicode representation."""
     if not detect_punycode(domain):
         return None
     try:
@@ -85,7 +70,6 @@ def decode_punycode(domain: str) -> Optional[str]:
 
 
 def detect_mixed_scripts(text: str) -> bool:
-    """Determine if a text contains glyphs from multiple conflicting writing systems."""
     scripts = set()
     for char in text:
         if not char.isalpha():
@@ -96,12 +80,10 @@ def detect_mixed_scripts(text: str) -> bool:
             scripts.add(script)
         except Exception:
             pass
-    # If more than one alphabetical script (e.g. LATIN and CYRILLIC), mixed script attack detected
     return len(scripts) > 1
 
 
 def find_confusables(text: str) -> List[Dict[str, str]]:
-    """Scan text for known homoglyph characters mimicking Latin letters."""
     found = []
     for char in text:
         if char in HOMOGLYPH_MAP:
@@ -119,9 +101,6 @@ def find_confusables(text: str) -> List[Dict[str, str]]:
 
 
 def analyze_homograph(url_or_domain: str) -> HomographReport:
-    """
-    Perform deep homograph and punycode analysis on a given URL or domain.
-    """
     domain = extract_domain(url_or_domain)
     is_puny = detect_punycode(domain)
     decoded = decode_punycode(domain) if is_puny else None

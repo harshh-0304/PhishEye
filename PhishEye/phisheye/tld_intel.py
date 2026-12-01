@@ -1,17 +1,8 @@
-"""
-PhishEye TLD Reputation & Shortener Intelligence Engine.
-
-Provides automated threat assessment for Top-Level Domains (TLDs) frequently
-abused by threat actors for disposable landing pages, and maintains a registry
-of link shorteners.
-"""
-
 from dataclasses import dataclass
 import ipaddress
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
-# TLDs with historically high abuse rates in cyber threat intelligence feeds
 HIGH_RISK_TLDS: Dict[str, str] = {
     "zip": "File extension collision risk (often used for payload disguise).",
     "mov": "Media extension collision risk (often used for payload disguise).",
@@ -35,7 +26,6 @@ HIGH_RISK_TLDS: Dict[str, str] = {
     "fit": "Frequently flagged in health lure spam and scam landing sites."
 }
 
-# Highly vetted, officially regulated, or restricted TLDs
 TRUSTED_TLDS: Dict[str, str] = {
     "gov": "Strictly restricted government agency domain.",
     "edu": "Accredited educational institution domain.",
@@ -44,7 +34,6 @@ TRUSTED_TLDS: Dict[str, str] = {
     "int": "Intergovernmental treaty organization domain."
 }
 
-# Registry of URL Shortening Services
 SHORTENERS: Dict[str, str] = {
     "bit.ly": "Bitly Link Shortener",
     "goo.gl": "Google URL Shortener (Legacy)",
@@ -66,9 +55,8 @@ SHORTENERS: Dict[str, str] = {
 
 @dataclass
 class TLDAnalysis:
-    """Findings from TLD reputation lookup."""
     tld: str
-    risk_level: str  # TRUSTED, NEUTRAL, SUSPICIOUS, HIGH, CRITICAL
+    risk_level: str
     abuse_reason: Optional[str]
     is_shortener: bool
     shortener_name: Optional[str]
@@ -84,7 +72,6 @@ class TLDAnalysis:
 
 
 def _extract_hostname(url_or_domain: str) -> str:
-    """Normalize a URL or bare domain and strip trailing DNS root dots."""
     cleaned = (url_or_domain or "").strip()
     if not cleaned:
         return ""
@@ -103,7 +90,6 @@ def _is_ip_literal(hostname: str) -> bool:
 
 
 def extract_tld(url_or_domain: str) -> str:
-    """Extract the primary Top-Level Domain extension, ignoring IP literals and trailing dots."""
     hostname = _extract_hostname(url_or_domain)
     if not hostname or _is_ip_literal(hostname):
         return ""
@@ -115,9 +101,6 @@ def extract_tld(url_or_domain: str) -> str:
 
 
 def evaluate_tld_reputation(url_or_domain: str) -> TLDAnalysis:
-    """
-    Perform intelligence lookup on the URL's Top-Level Domain and shortener status.
-    """
     hostname = _extract_hostname(url_or_domain)
 
     tld = extract_tld(hostname)

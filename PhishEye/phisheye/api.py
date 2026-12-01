@@ -1,12 +1,3 @@
-"""
-PhishEye Lightweight REST API Engine.
-
-Exposes RESTful endpoints for integrating PhishEye into Security Operations Center
-(SOC) workflows, SIEM platforms, and automated security orchestration (SOAR) pipelines.
-Built with standard library HTTP server to maximize portable deployment without
-imposing external framework dependencies.
-"""
-
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
 import logging
@@ -24,7 +15,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("phisheye.api")
 
-MAX_BODY_BYTES = 1024 * 1024  # 1 MiB request cap
+MAX_BODY_BYTES = 1024 * 1024
 MAX_BATCH_URLS = 100
 
 
@@ -32,7 +23,6 @@ def parse_content_length(
     raw_header: Optional[str],
     max_bytes: int = MAX_BODY_BYTES,
 ) -> Tuple[Optional[int], Optional[Tuple[int, str]]]:
-    """Validate and bound the HTTP Content-Length header."""
     if raw_header is None or not raw_header.strip():
         return None, (400, "Empty request body")
 
@@ -52,7 +42,6 @@ def parse_content_length(
 
 
 class PhishEyeAPIHandler(BaseHTTPRequestHandler):
-    """HTTP Request Handler dispatching REST endpoints for threat analysis."""
 
     detector: Optional["PhishEyeDetector"] = None
 
@@ -64,7 +53,6 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
         return cls.detector
 
     def _send_json(self, status_code: int, data: Dict[str, Any]):
-        """Helper to send JSON response with standard security headers."""
         body = json.dumps(data, indent=2).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -75,7 +63,6 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        """Handle GET requests for health and schema inspection."""
         parsed_path = urlparse(self.path).path
 
         if parsed_path in ("/health", "/api/v1/health"):
@@ -97,7 +84,6 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Endpoint not found", "path": parsed_path})
 
     def do_POST(self):
-        """Handle POST requests for single and batch URL analysis."""
         parsed_path = urlparse(self.path).path
 
         content_length, length_err = parse_content_length(self.headers.get("Content-Length"))
@@ -166,12 +152,10 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Endpoint not found", "path": parsed_path})
 
     def log_message(self, format, *args):
-        # Override standard logging to reduce terminal clutter in production
         logger.info("%s - - [%s] %s" % (self.client_address[0], self.log_date_time_string(), format % args))
 
 
 def run_api_server(host: str = "127.0.0.1", port: int = 8000):
-    """Start the PhishEye API HTTP server."""
     server_address = (host, port)
     httpd = HTTPServer(server_address, PhishEyeAPIHandler)
     print(f"PhishEye Threat Intelligence API serving at http://{host}:{port}/api/v1/health")
