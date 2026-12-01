@@ -10,27 +10,56 @@ imposing external framework dependencies.
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from .detector import PhishEyeDetector
 from .entropy import analyze_domain_entropy
 from .homograph import analyze_homograph
 from .security import is_defanged, refang_url
 from .tld_intel import evaluate_tld_reputation
 from .typosquat import check_typosquatting
 
+if TYPE_CHECKING:
+    from .detector import PhishEyeDetector
+
 logger = logging.getLogger("phisheye.api")
+
+MAX_BODY_BYTES = 1024 * 1024  # 1 MiB request cap
+MAX_BATCH_URLS = 100
+
+
+def parse_content_length(
+    raw_header: Optional[str],
+    max_bytes: int = MAX_BODY_BYTES,
+) -> Tuple[Optional[int], Optional[Tuple[int, str]]]:
+    """Validate and bound the HTTP Content-Length header."""
+    if raw_header is None or not raw_header.strip():
+        return None, (400, "Empty request body")
+
+    try:
+        length = int(raw_header.strip())
+    except ValueError:
+        return None, (400, "Invalid Content-Length header")
+
+    if length < 0:
+        return None, (400, "Invalid Content-Length header")
+    if length == 0:
+        return None, (400, "Empty request body")
+    if length > max_bytes:
+        return None, (413, f"Request payload exceeds {max_bytes} byte limit")
+
+    return length, None
 
 
 class PhishEyeAPIHandler(BaseHTTPRequestHandler):
     """HTTP Request Handler dispatching REST endpoints for threat analysis."""
 
-    detector: Optional[PhishEyeDetector] = None
+    detector: Optional["PhishEyeDetector"] = None
 
     @classmethod
-    def get_detector(cls) -> PhishEyeDetector:
+    def get_detector(cls) -> "PhishEyeDetector":
         if cls.detector is None:
+            from .detector import PhishEyeDetector
             cls.detector = PhishEyeDetector()
         return cls.detector
 
@@ -71,9 +100,10 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
         """Handle POST requests for single and batch URL analysis."""
         parsed_path = urlparse(self.path).path
 
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length == 0:
-            self._send_json(400, {"error": "Empty request body"})
+        content_length, length_err = parse_content_length(self.headers.get("Content-Length"))
+        if length_err is not None:
+            status_code, message = length_err
+            self._send_json(status_code, {"error": message})
             return
 
         try:
@@ -83,11 +113,15 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": f"Invalid JSON payload: {str(e)}"})
             return
 
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "JSON payload must be an object"})
+            return
+
         detector = self.get_detector()
 
         if parsed_path in ("/scan", "/api/v1/scan"):
             target_url = payload.get("url")
-            if not target_url or not isinstance(target_url, str):
+            if not target_url or not isinstance(target_url, str) or not target_url.strip():
                 self._send_json(400, {"error": "Missing required 'url' string parameter"})
                 return
 
@@ -109,19 +143,24 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
                 return
 
             results = []
-            for u in urls[:100]:  # Limit to 100 per request
-                if not isinstance(u, str):
+            skipped_invalid = 0
+            truncated = len(urls) > MAX_BATCH_URLS
+            for u in urls[:MAX_BATCH_URLS]:
+                if not isinstance(u, str) or not u.strip():
+                    skipped_invalid += 1
                     continue
                 active_url = refang_url(u) if is_defanged(u) else u
                 scan = detector.predict(active_url)
-                item = scan.to_dict()
-                results.append(item)
+                results.append(scan.to_dict())
 
             self._send_json(200, {
                 "total": len(results),
+                "requested_count": len(urls),
+                "truncated": truncated,
+                "skipped_invalid": skipped_invalid,
                 "phishing_count": sum(1 for r in results if r["is_phishing"]),
                 "safe_count": sum(1 for r in results if not r["is_phishing"]),
-                "results": results
+                "results": results,
             })
         else:
             self._send_json(404, {"error": "Endpoint not found", "path": parsed_path})
