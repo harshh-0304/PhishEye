@@ -1,23 +1,14 @@
-"""
-PhishEye Model Inference and Threat Classification Engine.
-
-Wraps the pre-trained Scikit-Learn Random Forest model to provide
-high-level prediction APIs, confidence scoring, probability calculations,
-and structured scan result objects.
-"""
-
 from dataclasses import dataclass, field
 import os
 from typing import Any, Dict, List, Optional, Tuple
 import joblib
 import pandas as pd
 
-from .extractor import URLFeatureExtractor, FEATURE_NAMES
+from .extractor import FEATURE_NAMES, URLFeatureExtractor
 
 
 @dataclass
 class ScanResult:
-    """Structured result of a URL phishing inspection."""
     url: str
     is_phishing: bool
     verdict: str
@@ -29,7 +20,6 @@ class ScanResult:
     safe_indicators: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert scan result to a serializable dictionary."""
         return {
             "url": self.url,
             "verdict": self.verdict,
@@ -44,9 +34,6 @@ class ScanResult:
 
 
 class PhishEyeDetector:
-    """
-    High-level threat detector wrapping the ML classifier and feature extractor.
-    """
 
     def __init__(
         self,
@@ -57,12 +44,19 @@ class PhishEyeDetector:
         self.feature_names_path = feature_names_path or self._find_artifact("feature_names.pkl")
 
         self.model = joblib.load(self.model_path)
-        self.feature_names = joblib.load(self.feature_names_path)
+        loaded_features = joblib.load(self.feature_names_path)
+        if (
+            not isinstance(loaded_features, (list, tuple))
+            or not loaded_features
+            or not all(isinstance(f, str) and f in FEATURE_NAMES for f in loaded_features)
+        ):
+            raise ValueError("Invalid feature_names artifact schema")
+
+        self.feature_names = list(loaded_features)
         self.extractor = URLFeatureExtractor(feature_order=self.feature_names)
 
     @staticmethod
     def _find_artifact(filename: str) -> str:
-        """Find artifact relative to current module or working directory."""
         here = os.path.dirname(os.path.abspath(__file__))
         candidates = [
             os.path.join(here, "..", filename),
@@ -74,10 +68,11 @@ class PhishEyeDetector:
         for path in candidates:
             if os.path.exists(path):
                 return os.path.abspath(path)
-        raise FileNotFoundError(f"Required artifact '{filename}' could not be located in candidates: {candidates}")
+        raise FileNotFoundError(
+            f"Required artifact '{filename}' could not be located in candidates: {candidates}"
+        )
 
     def _generate_indicators(self, features: Dict[str, int], url: str) -> Tuple[List[str], List[str]]:
-        """Extract human-readable security indicators from extracted features."""
         risks: List[str] = []
         safes: List[str] = []
 
@@ -113,33 +108,53 @@ class PhishEyeDetector:
             safes.append(f"Standard URL Length ({len(url)} chars).")
 
         if features.get("HTTPS_token") == -1:
-            risks.append("Deceptive 'HTTPS' Token - Appears in hostname or path but connection is HTTP.")
+            risks.append("Deceptive 'HTTPS' Token - Appears inside hostname label.")
 
         return risks, safes
 
-    def predict(self, url: str) -> ScanResult:
-        """
-        Analyze a single URL and return detailed classification and metrics.
-        """
-        features_dict = self.extractor.extract(url)
-        df_row = pd.DataFrame([[features_dict[f] for f in self.feature_names]], columns=self.feature_names)
+    def _extract_class_probabilities(self, df_row: Any, pred: int) -> Tuple[float, float]:
+        if not hasattr(self.model, "predict_proba"):
+            phishing_prob = 1.0 if pred == 0 else 0.0
+            return phishing_prob, 1.0 - phishing_prob
 
-        # Model prediction: 0 is Phishing, 1 is Safe
-        pred = int(self.model.predict(df_row)[0])
         proba = self.model.predict_proba(df_row)[0]
+        classes = list(getattr(self.model, "classes_", [0, 1]))
+        if 0 in classes and 1 in classes:
+            return float(proba[classes.index(0)]), float(proba[classes.index(1)])
+        if 0 in classes:
+            phishing_prob = float(proba[classes.index(0)])
+            return phishing_prob, 1.0 - phishing_prob
+        if 1 in classes:
+            safe_prob = float(proba[classes.index(1)])
+            return 1.0 - safe_prob, safe_prob
 
         phishing_prob = float(proba[0])
         safe_prob = float(proba[1]) if len(proba) > 1 else (1.0 - phishing_prob)
+        return phishing_prob, safe_prob
 
-        is_phishing = (pred == 0)
+    def predict(self, url: str) -> ScanResult:
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("URL must be a non-empty string")
+
+        cleaned_url = url.strip()
+        features_dict = self.extractor.extract(cleaned_url)
+        df_row = pd.DataFrame(
+            [[features_dict[f] for f in self.feature_names]],
+            columns=self.feature_names
+        )
+
+        pred = int(self.model.predict(df_row)[0])
+        phishing_prob, safe_prob = self._extract_class_probabilities(df_row, pred)
+
+        is_phishing = pred == 0
         verdict = "Phishing Detected" if is_phishing else "Safe Domain"
         confidence = (phishing_prob if is_phishing else safe_prob) * 100.0
         risk_score = phishing_prob
 
-        risks, safes = self._generate_indicators(features_dict, url)
+        risks, safes = self._generate_indicators(features_dict, cleaned_url)
 
         return ScanResult(
-            url=url,
+            url=cleaned_url,
             is_phishing=is_phishing,
             verdict=verdict,
             confidence=confidence,
@@ -151,5 +166,8 @@ class PhishEyeDetector:
         )
 
     def predict_batch(self, urls: List[str]) -> List[ScanResult]:
-        """Analyze a list of URLs sequentially."""
-        return [self.predict(u) for u in urls if u and u.strip()]
+        return [
+            self.predict(u)
+            for u in urls
+            if isinstance(u, str) and u.strip()
+        ]
