@@ -1,7 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
 
-/* Custom PhishEye CSS - Dark Tech Aesthetic */
-
 :root {
     --bg-dark: #090d16;
     --card-bg: rgba(24, 24, 27, 0.4);
@@ -14,8 +12,8 @@
     --text-secondary: #94a3b8;
 }
 
-* {
-    font-family: 'Geist', sans-serif !important;
+.stApp, .stMarkdown, p, h1, h2, h3, h4, label, button {
+    font-family: 'Geist', sans-serif;
 }
 
 .mono-text {
@@ -32,21 +30,19 @@ code, kbd, samp {
     font-size: 0.875em !important;
 }
 
-/* Layout Restraint */
 .block-container {
     padding-top: 3rem;
     padding-bottom: 4rem;
-    max-width: 800px; /* Constrain width for a dashboard feel */
+    max-width: 1080px;
     margin: 0 auto;
 }
 
-/* Glassmorphism Inputs */
 .stTextInput>div>div>input {
-    background-color: rgba(24, 24, 27, 0.75) !important; /* Zinc 900 */
+    background-color: rgba(24, 24, 27, 0.75) !important;
     border-radius: 10px !important;
     border: 1px solid var(--border-subtle) !important;
     color: var(--text-primary) !important;
-    font-family: 'JetBrains Mono', monospace !important; /* URLs should be mono */
+    font-family: 'JetBrains Mono', monospace !important;
     padding: 0.85rem 1.15rem !important;
     font-size: 0.95rem !important;
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -58,7 +54,6 @@ code, kbd, samp {
     box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25), inset 0 2px 4px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Sleek Webkit Scrollbars */
 ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -74,7 +69,6 @@ code, kbd, samp {
     background: rgba(14, 165, 233, 0.5);
 }
 
-/* Tactile Primary Button (No Neon Gradients) */
 .stButton>button {
     background-color: #0ea5e9 !important;
     border: none !important;
@@ -94,41 +88,40 @@ code, kbd, samp {
     background-color: #0284c7 !important;
 }
 
-/* Liquid Glass Status Cards */
 .status-card {
     padding: 24px;
     border-radius: 16px;
-    background: rgba(24, 24, 27, 0.5); /* Zinc 900 transparent */
+    background: rgba(24, 24, 27, 0.5);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--border-subtle); /* Refractive outer edge */
-    box-shadow: 
-        inset 0 1px 0 rgba(255, 255, 255, 0.12), /* Inner highlight */
-        0 8px 32px rgba(0, 0, 0, 0.45); /* Deep drop shadow */
+    border: 1px solid var(--border-subtle);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 8px 32px rgba(0, 0, 0, 0.45);
     margin-bottom: 24px;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .status-card:hover {
     transform: translateY(-2px);
-    box-shadow: 
+    box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.15),
         0 12px 36px rgba(0, 0, 0, 0.55);
 }
 
 .status-card.error {
-    background: rgba(153, 27, 27, 0.15); /* Red 900 */
+    background: rgba(153, 27, 27, 0.15);
     border: 1px solid rgba(220, 38, 38, 0.3);
-    border-left: 5px solid var(--danger-red); /* Red 500 */
+    border-left: 5px solid var(--danger-red);
+    animation: threat-pulse 2.5s infinite;
 }
 
 .status-card.success {
-    background: rgba(22, 101, 52, 0.15); /* Green 900 */
+    background: rgba(22, 101, 52, 0.15);
     border: 1px solid rgba(34, 197, 94, 0.3);
-    border-left: 5px solid var(--success-green); /* Green 500 */
+    border-left: 5px solid var(--success-green);
 }
 
-/* Typography refinements inside cards */
 .status-card h3 {
     margin-top: 0;
     font-weight: 700;
@@ -136,7 +129,7 @@ code, kbd, samp {
 }
 
 .status-card h4 {
-    color: #94a3b8; /* Slate 400 */
+    color: #94a3b8;
     font-size: 0.875rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -149,7 +142,6 @@ code, kbd, samp {
     margin-top: 0;
 }
 
-/* Tab Navigation Styling */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background-color: rgba(24, 24, 27, 0.4);
@@ -172,7 +164,6 @@ code, kbd, samp {
     border-bottom: 2px solid var(--accent-blue) !important;
 }
 
-/* Threat Badge Pulse Animation */
 @keyframes threat-pulse {
     0% {
         box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
@@ -185,11 +176,6 @@ code, kbd, samp {
     }
 }
 
-.status-card.error {
-    animation: threat-pulse 2.5s infinite;
-}
-
-/* Metric Display Card Refinements */
 [data-testid="stMetric"] {
     background: rgba(24, 24, 27, 0.5);
     border: 1px solid var(--border-subtle);
@@ -209,14 +195,12 @@ code, kbd, samp {
     color: var(--text-primary) !important;
 }
 
-/* File Uploader Container */
 [data-testid="stFileUploader"] section {
     background-color: rgba(24, 24, 27, 0.6) !important;
     border: 1px dashed rgba(14, 165, 233, 0.3) !important;
     border-radius: 12px !important;
 }
 
-/* Responsive Layout Media Queries */
 @media (max-width: 768px) {
     .block-container {
         padding-top: 1.5rem;
@@ -231,3 +215,16 @@ code, kbd, samp {
     }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .status-card.error {
+        animation: none;
+    }
+    .status-card,
+    .status-card:hover,
+    .stButton>button,
+    .stTabs [data-baseweb="tab"],
+    .stTextInput>div>div>input {
+        transition: none !important;
+        transform: none !important;
+    }
+}
