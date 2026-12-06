@@ -46,3 +46,9 @@ phisheye = "phisheye.cli:main"
 "Homepage" = "https://github.com/harshh-0304/PhishEye"
 "Bug Tracker" = "https://github.com/harshh-0304/PhishEye/issues"
 "Source" = "https://github.com/harshh-0304/PhishEye"
+
+[tool.setuptools]
+package-dir = {"" = "PhishEye"}
+
+[tool.setuptools.packages.find]
+where = ["PhishEye"]
