@@ -1,14 +1,8 @@
-"""
-PhishEye Command-Line Interface (CLI).
-
-Provides terminal-based URL scanning, forensic vector inspection, and batch threat
-auditing with rich color formatting.
-"""
-
 import argparse
+import csv
 import json
 import sys
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from .detector import PhishEyeDetector
 from .entropy import analyze_domain_entropy
@@ -17,7 +11,6 @@ from .security import defang_url, is_defanged, refang_url
 from .tld_intel import evaluate_tld_reputation
 from .typosquat import check_typosquatting
 
-# ANSI color codes for terminal rendering
 COLOR_RESET = "\033[0m"
 COLOR_RED = "\033[91m"
 COLOR_GREEN = "\033[92m"
@@ -36,6 +29,42 @@ def print_banner():
     print(banner)
 
 
+def _escape_csv_value(value: Any) -> Any:
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{value}"
+    return value
+
+
+def _read_batch_urls(file_path: str) -> List[str]:
+    with open(file_path, "r", encoding="utf-8-sig") as f:
+        if file_path.lower().endswith(".csv"):
+            reader = csv.reader(f)
+            rows = [row for row in reader if any(cell.strip() for cell in row)]
+            if not rows:
+                return []
+            url_col = 0
+            start_idx = 0
+            lower_header = [cell.strip().lower() for cell in rows[0]]
+            for candidate in ("url", "target_url", "target url", "link", "domain"):
+                if candidate in lower_header:
+                    url_col = lower_header.index(candidate)
+                    start_idx = 1
+                    break
+            urls = []
+            for row in rows[start_idx:]:
+                if url_col < len(row):
+                    cell = row[url_col].strip()
+                    if cell and not cell.startswith("#"):
+                        urls.append(cell)
+            return urls
+
+        return [
+            line.strip()
+            for line in f
+            if line.strip() and not line.strip().startswith("#")
+        ]
+
+
 def scan_single_url(
     url: str,
     detector: PhishEyeDetector,
@@ -43,17 +72,16 @@ def scan_single_url(
     defang_output: bool = False,
     run_all: bool = True
 ) -> int:
-    """Analyze a single URL and print findings."""
-    raw_target = url.strip()
-    if is_defanged(raw_target):
-        active_url = refang_url(raw_target)
-    else:
-        active_url = raw_target
+    raw_target = (url or "").strip()
+    if not raw_target:
+        print("Error: URL must not be empty.", file=sys.stderr)
+        return 2
 
+    active_url = refang_url(raw_target) if is_defanged(raw_target) else raw_target
     scan = detector.predict(active_url)
     display_url = defang_url(active_url) if defang_output else active_url
 
-    output_data = {
+    output_data: Dict[str, Any] = {
         "url": display_url,
         "raw_url": active_url,
         "verdict": scan.verdict,
@@ -74,7 +102,6 @@ def scan_single_url(
         print(json.dumps(output_data, indent=2))
         return 1 if scan.is_phishing else 0
 
-    # Formatted terminal display
     print(f"\n{COLOR_BOLD}Target URL:{COLOR_RESET} {display_url}")
     if scan.is_phishing:
         print(f"{COLOR_BOLD}Verdict:{COLOR_RESET}    {COLOR_RED}{COLOR_BOLD}🚨 {scan.verdict.upper()} (Risk: {scan.confidence:.2f}%){COLOR_RESET}")
@@ -115,14 +142,24 @@ def scan_batch_file(
     defang_output: bool = False,
     run_all: bool = True
 ) -> int:
-    """Scan multiple URLs from a text file or CSV."""
-    with open(file_path, "r", encoding="utf-8") as f:
-        lines = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    try:
+        lines = _read_batch_urls(file_path)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"Error reading batch file '{file_path}': {exc}", file=sys.stderr)
+        return 2
 
-    results = []
+    if not lines:
+        if as_json:
+            print("[]")
+        else:
+            print(f"{COLOR_YELLOW}No URLs found in {file_path}.{COLOR_RESET}")
+        return 0
+
+    results: List[Dict[str, Any]] = []
     phishing_count = 0
 
-    print(f"\n{COLOR_CYAN}Loaded {len(lines)} URLs from {file_path}. Commencing scan...{COLOR_RESET}\n")
+    if not as_json:
+        print(f"\n{COLOR_CYAN}Loaded {len(lines)} URLs from {file_path}. Commencing scan...{COLOR_RESET}\n")
 
     for idx, raw_url in enumerate(lines, 1):
         active_url = refang_url(raw_url) if is_defanged(raw_url) else raw_url
@@ -135,7 +172,7 @@ def scan_batch_file(
         else:
             status_tag = f"{COLOR_GREEN}[SAFE]{COLOR_RESET}"
 
-        item = {
+        item: Dict[str, Any] = {
             "index": idx,
             "url": display_url,
             "verdict": scan.verdict,
@@ -164,17 +201,30 @@ def scan_batch_file(
         print(f"  {COLOR_GREEN}Safe Passed:   {COLOR_RESET} {safe_count}")
 
     if output_path:
-        if output_path.endswith(".csv"):
-            import pandas as pd
-            df = pd.DataFrame(results)
-            df.to_csv(output_path, index=False)
-            print(f"\n{COLOR_CYAN}Exported CSV report to: {output_path}{COLOR_RESET}")
-        else:
-            with open(output_path, "w", encoding="utf-8") as out:
-                json.dump(results, out, indent=2)
-            print(f"\n{COLOR_CYAN}Exported JSON report to: {output_path}{COLOR_RESET}")
+        try:
+            if output_path.lower().endswith(".csv"):
+                fieldnames = list(results[0].keys())
+                with open(output_path, "w", encoding="utf-8", newline="") as out:
+                    writer = csv.DictWriter(out, fieldnames=fieldnames)
+                    writer.writeheader()
+                    for row in results:
+                        safe_row = {
+                            k: _escape_csv_value("; ".join(v) if isinstance(v, list) else v)
+                            for k, v in row.items()
+                        }
+                        writer.writerow(safe_row)
+                if not as_json:
+                    print(f"\n{COLOR_CYAN}Exported CSV report to: {output_path}{COLOR_RESET}")
+            else:
+                with open(output_path, "w", encoding="utf-8") as out:
+                    json.dump(results, out, indent=2)
+                if not as_json:
+                    print(f"\n{COLOR_CYAN}Exported JSON report to: {output_path}{COLOR_RESET}")
+        except OSError as exc:
+            print(f"Error writing output file '{output_path}': {exc}", file=sys.stderr)
+            return 2
 
-    if as_json and not output_path:
+    if as_json:
         print(json.dumps(results, indent=2))
 
     return 1 if phishing_count > 0 else 0
@@ -192,16 +242,25 @@ def main(args: Optional[List[str]] = None) -> int:
     parser.add_argument("--json", action="store_true", help="Output results in JSON format")
     parser.add_argument("--defang", action="store_true", help="Defang URLs in terminal output")
     parser.add_argument("--no-banner", action="store_true", help="Suppress introductory banner")
-    parser.add_argument("--all", action="store_true", default=True, help="Execute deep forensic audits (homograph, typosquatting, entropy, TLD)")
+    parser.add_argument(
+        "--all",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Execute deep forensic audits (homograph, typosquatting, entropy, TLD)"
+    )
 
     parsed_args = parser.parse_args(args)
 
     if not parsed_args.json and not parsed_args.no_banner:
         print_banner()
 
-    detector = PhishEyeDetector()
+    try:
+        detector = PhishEyeDetector()
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(f"Error initializing PhishEye detector: {exc}", file=sys.stderr)
+        return 2
 
-    if parsed_args.url:
+    if parsed_args.url is not None:
         return scan_single_url(
             url=parsed_args.url,
             detector=detector,
@@ -209,7 +268,7 @@ def main(args: Optional[List[str]] = None) -> int:
             defang_output=parsed_args.defang,
             run_all=parsed_args.all
         )
-    elif parsed_args.file:
+    if parsed_args.file:
         return scan_batch_file(
             file_path=parsed_args.file,
             detector=detector,
@@ -224,4 +283,3 @@ def main(args: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
