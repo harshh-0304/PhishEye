@@ -357,7 +357,11 @@ with tab_batch:
                 if not target_url:
                     continue
                 status_text.text(f"Scanning target {i + 1} of {len(urls_to_scan)}: {target_url[:40]}...")
-                scan = detector.predict(target_url)
+                try:
+                    scan = detector.predict(target_url)
+                except ValueError:
+                    progress_bar.progress((i + 1) / len(urls_to_scan))
+                    continue
                 batch_results.append({
                     "Target URL": target_url,
                     "Verdict": "🚨 Phishing" if scan.is_phishing else "✅ Safe",

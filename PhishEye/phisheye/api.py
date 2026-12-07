@@ -158,7 +158,11 @@ class PhishEyeAPIHandler(BaseHTTPRequestHandler):
                     if not active_url:
                         skipped_invalid += 1
                         continue
-                    scan = detector.predict(active_url)
+                    try:
+                        scan = detector.predict(active_url)
+                    except ValueError:
+                        skipped_invalid += 1
+                        continue
                     results.append(scan.to_dict())
 
                 self._send_json(200, {

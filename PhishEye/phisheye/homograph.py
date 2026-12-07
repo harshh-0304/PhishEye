@@ -52,8 +52,11 @@ def extract_domain(url_or_domain: str) -> str:
         return ""
     if "://" not in cleaned:
         cleaned = "http://" + cleaned
-    parsed = urlparse(cleaned)
-    return (parsed.hostname or "").rstrip(".").lower()
+    try:
+        parsed = urlparse(cleaned)
+        return (parsed.hostname or "").rstrip(".").lower()
+    except ValueError:
+        return ""
 
 
 def detect_punycode(domain: str) -> bool:

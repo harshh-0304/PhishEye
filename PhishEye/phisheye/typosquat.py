@@ -122,8 +122,11 @@ def check_typosquatting(url_or_domain: str) -> TyposquatResult:
 
     if "://" not in cleaned:
         cleaned = "http://" + cleaned
-    parsed = urlparse(cleaned)
-    hostname = (parsed.hostname or "").lower()
+    try:
+        parsed = urlparse(cleaned)
+        hostname = (parsed.hostname or "").lower()
+    except ValueError:
+        hostname = ""
 
     if not hostname:
         return TyposquatResult(

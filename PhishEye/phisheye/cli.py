@@ -163,7 +163,10 @@ def scan_batch_file(
 
     for idx, raw_url in enumerate(lines, 1):
         active_url = refang_url(raw_url) if is_defanged(raw_url) else raw_url
-        scan = detector.predict(active_url)
+        try:
+            scan = detector.predict(active_url)
+        except ValueError:
+            continue
         display_url = defang_url(active_url) if defang_output else active_url
 
         if scan.is_phishing:
@@ -192,15 +195,15 @@ def scan_batch_file(
         if not as_json:
             print(f"[{idx:03d}/{len(lines):03d}] {status_tag} {scan.confidence:5.1f}% | {display_url[:60]}")
 
-    safe_count = len(lines) - phishing_count
+    safe_count = len(results) - phishing_count
 
     if not as_json:
         print(f"\n{COLOR_BOLD}Scan Summary:{COLOR_RESET}")
-        print(f"  Total Scanned:  {len(lines)}")
+        print(f"  Total Scanned:  {len(results)}")
         print(f"  {COLOR_RED}Phishing Flags:{COLOR_RESET} {phishing_count}")
         print(f"  {COLOR_GREEN}Safe Passed:   {COLOR_RESET} {safe_count}")
 
-    if output_path:
+    if output_path and results:
         try:
             if output_path.lower().endswith(".csv"):
                 fieldnames = list(results[0].keys())
