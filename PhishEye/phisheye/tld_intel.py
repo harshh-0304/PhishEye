@@ -49,7 +49,16 @@ SHORTENERS: Dict[str, str] = {
     "shorturl.at": "ShortURL Service",
     "tiny.cc": "Tiny.cc URL Shortener",
     "lnkd.in": "LinkedIn Link Wrapper",
-    "rebrandly.com": "Rebrandly Custom Shortener"
+    "rebrandly.com": "Rebrandly Custom Shortener",
+    "bc.vc": "bc.vc URL Shortener",
+    "bl.ink": "BL.INK Short Links",
+    "s.id": "s.id Shortener",
+    "v.gd": "v.gd Shortener",
+    "soo.gd": "soo.gd URL Shortener",
+    "snip.ly": "Sniply Link Shortener",
+    "trib.al": "Trib.al Social Shortener",
+    "cli.re": "Clire URL Shortener",
+    "qr.ae": "Quora Link Wrapper",
 }
 
 
@@ -100,11 +109,18 @@ def extract_tld(url_or_domain: str) -> str:
     return ""
 
 
+def _match_shortener(hostname: str) -> Optional[str]:
+    for domain, label in SHORTENERS.items():
+        if hostname == domain or hostname.endswith(f".{domain}"):
+            return label
+    return None
+
+
 def evaluate_tld_reputation(url_or_domain: str) -> TLDAnalysis:
     hostname = _extract_hostname(url_or_domain)
 
     tld = extract_tld(hostname)
-    shortener_match = SHORTENERS.get(hostname)
+    shortener_match = _match_shortener(hostname)
     is_short = shortener_match is not None
 
     if not tld:
