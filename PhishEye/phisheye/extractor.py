@@ -1,10 +1,11 @@
 import ipaddress
 import re
 import socket
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 from urllib.parse import urlparse
 
-import pandas as pd
+if TYPE_CHECKING:
+    import pandas as pd
 
 URL_SHORTENERS = {
     "bit.ly", "goo.gl", "tinyurl.com", "ow.ly", "t.co", "is.gd",
@@ -200,7 +201,13 @@ class URLFeatureExtractor:
 
         features["Abnormal_URL"] = -1 if features["having_IPhaving_IP_Address"] == -1 else 1
 
-        if "redirect=" in query or "next=" in query or "url=" in query or "dest=" in query:
+        query_lower = query.lower()
+        if (
+            "redirect=" in query_lower
+            or "next=" in query_lower
+            or "url=" in query_lower
+            or "dest=" in query_lower
+        ):
             features["Redirect"] = 0
         else:
             features["Redirect"] = 1
@@ -208,12 +215,12 @@ class URLFeatureExtractor:
         features["on_mouseover"] = 1
         features["RightClick"] = 1
 
-        if "popup" in query.lower() or "window.open" in full_url_lower:
+        if "popup" in query_lower or "window.open" in full_url_lower:
             features["popUpWidnow"] = -1
         else:
             features["popUpWidnow"] = 1
 
-        if "iframe" in query.lower():
+        if "iframe" in query_lower:
             features["Iframe"] = -1
         else:
             features["Iframe"] = 1
@@ -239,7 +246,9 @@ class URLFeatureExtractor:
 
         return features
 
-    def to_dataframe(self, raw_url: str) -> pd.DataFrame:
+    def to_dataframe(self, raw_url: str) -> "pd.DataFrame":
+        import pandas as pd
+
         features_dict = self.extract(raw_url)
         ordered_values = [features_dict[k] for k in self.feature_order]
         return pd.DataFrame([ordered_values], columns=self.feature_order)
